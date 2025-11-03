@@ -1,0 +1,389 @@
+// Prisma Schema - Sistema de Gestão Hospitalar
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==================== AUTENTICAÇÃO E USUÁRIOS ====================
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         UserRole @default(RECEPTIONIST)
+  cpf          String?  @unique
+  phone        String?
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  // Relações
+  appointments       Appointment[]
+  medicalRecords     MedicalRecord[]
+  prescriptions      Prescription[]
+  labExams           LabExam[]
+  auditLogs          AuditLog[]
+  refreshTokens      RefreshToken[]
+  queueItemsAttended QueueTicket[]    @relation("AttendedBy")
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String   @map("user_id")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("refresh_tokens")
+}
+
+enum UserRole {
+  ADMIN
+  DOCTOR
+  NURSE
+  RECEPTIONIST
+  PHARMACIST
+  FINANCIAL
+}
+
+// ==================== PACIENTES ====================
+
+model Patient {
+  id                    String    @id @default(uuid())
+  fullName              String    @map("full_name")
+  cpf                   String?   @unique
+  rg                    String?
+  birthDate             DateTime  @map("birth_date")
+  gender                Gender?
+  phone                 String?
+  email                 String?
+  addressStreet         String?   @map("address_street")
+  addressNumber         String?   @map("address_number")
+  addressComplement     String?   @map("address_complement")
+  addressNeighborhood   String?   @map("address_neighborhood")
+  addressCity           String?   @map("address_city")
+  addressState          String?   @map("address_state")
+  addressZip            String?   @map("address_zip")
+  insurancePlan         String?   @map("insurance_plan")
+  insuranceNumber       String?   @map("insurance_number")
+  emergencyContactName  String?   @map("emergency_contact_name")
+  emergencyContactPhone String?   @map("emergency_contact_phone")
+  photoUrl              String?   @map("photo_url")
+  allergies             String?
+  chronicDiseases       String?   @map("chronic_diseases")
+  observations          String?
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  // Relações
+  appointments   Appointment[]
+  queueTickets   QueueTicket[]
+  medicalRecords MedicalRecord[]
+  prescriptions  Prescription[]
+  labExams       LabExam[]
+  billings       Billing[]
+
+  @@map("patients")
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+// ==================== AGENDAMENTOS ====================
+
+model Appointment {
+  id              String            @id @default(uuid())
+  patientId       String            @map("patient_id")
+  doctorId        String            @map("doctor_id")
+  appointmentDate DateTime          @map("appointment_date")
+  durationMinutes Int               @default(30) @map("duration_minutes")
+  specialty       String?
+  status          AppointmentStatus @default(SCHEDULED)
+  notes           String?
+  reminderSent    Boolean           @default(false) @map("reminder_sent")
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+
+  // Relações
+  patient        Patient         @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctor         User            @relation(fields: [doctorId], references: [id])
+  medicalRecords MedicalRecord[]
+  billings       Billing[]
+
+  @@index([patientId])
+  @@index([doctorId])
+  @@index([appointmentDate])
+  @@map("appointments")
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+// ==================== FILA DE ATENDIMENTO ====================
+
+model QueueTicket {
+  id           String             @id @default(uuid())
+  ticketNumber String             @unique @map("ticket_number")
+  ticketType   QueueTicketType    @map("ticket_type")
+  patientId    String             @map("patient_id")
+  status       QueueTicketStatus  @default(WAITING)
+  priority     Int                @default(0)
+  deskNumber   Int?               @map("desk_number")
+  attendedBy   String?            @map("attended_by")
+  calledAt     DateTime?          @map("called_at")
+  completedAt  DateTime?          @map("completed_at")
+  observations String?
+  createdAt    DateTime           @default(now()) @map("created_at")
+
+  // Relações
+  patient  Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  attendee User?   @relation("AttendedBy", fields: [attendedBy], references: [id])
+
+  @@index([status])
+  @@index([createdAt])
+  @@map("queue_tickets")
+}
+
+enum QueueTicketType {
+  N // Normal
+  P // Preferencial
+  U // Urgência
+}
+
+enum QueueTicketStatus {
+  WAITING
+  CALLED
+  IN_SERVICE
+  COMPLETED
+  CANCELLED
+}
+
+// ==================== PRONTUÁRIO MÉDICO ====================
+
+model MedicalRecord {
+  id                      String    @id @default(uuid())
+  patientId               String    @map("patient_id")
+  doctorId                String    @map("doctor_id")
+  appointmentId           String?   @map("appointment_id")
+  chiefComplaint          String?   @map("chief_complaint")
+  historyPresentIllness   String?   @map("history_present_illness")
+  physicalExamination     String?   @map("physical_examination")
+  diagnosis               String?
+  icd10Code               String?   @map("icd10_code")
+  treatmentPlan           String?   @map("treatment_plan")
+  vitalSignsBloodPressure String?   @map("vital_signs_blood_pressure")
+  vitalSignsHeartRate     Int?      @map("vital_signs_heart_rate")
+  vitalSignsTemperature   Float?    @map("vital_signs_temperature")
+  vitalSignsWeight        Float?    @map("vital_signs_weight")
+  vitalSignsHeight        Float?    @map("vital_signs_height")
+  createdAt               DateTime  @default(now()) @map("created_at")
+
+  // Relações
+  patient       Patient        @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctor        User           @relation(fields: [doctorId], references: [id])
+  appointment   Appointment?   @relation(fields: [appointmentId], references: [id])
+  prescriptions Prescription[]
+
+  @@index([patientId])
+  @@index([doctorId])
+  @@map("medical_records")
+}
+
+// ==================== PRESCRIÇÕES ====================
+
+model Prescription {
+  id              String    @id @default(uuid())
+  medicalRecordId String?   @map("medical_record_id")
+  patientId       String    @map("patient_id")
+  doctorId        String    @map("doctor_id")
+  prescriptionDate DateTime @default(now()) @map("prescription_date")
+  validUntil      DateTime? @map("valid_until")
+  notes           String?
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  // Relações
+  medicalRecord     MedicalRecord?      @relation(fields: [medicalRecordId], references: [id])
+  patient           Patient             @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctor            User                @relation(fields: [doctorId], references: [id])
+  prescriptionItems PrescriptionItem[]
+
+  @@index([patientId])
+  @@map("prescriptions")
+}
+
+model PrescriptionItem {
+  id             String  @id @default(uuid())
+  prescriptionId String  @map("prescription_id")
+  medicationName String  @map("medication_name")
+  dosage         String?
+  frequency      String?
+  duration       String?
+  instructions   String?
+  quantity       Int?
+
+  // Relações
+  prescription Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+
+  @@map("prescription_items")
+}
+
+// ==================== FARMÁCIA ====================
+
+model Medication {
+  id                    String    @id @default(uuid())
+  name                  String
+  genericName           String?   @map("generic_name")
+  activeIngredient      String?   @map("active_ingredient")
+  form                  String?   // comprimido, xarope, injetável
+  strength              String?   // 500mg, 10ml
+  manufacturer          String?
+  requiresPrescription  Boolean   @default(true) @map("requires_prescription")
+  controlledSubstance   Boolean   @default(false) @map("controlled_substance")
+  unitPrice             Float     @default(0) @map("unit_price")
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  // Relações
+  inventory Inventory[]
+
+  @@map("medications")
+}
+
+model Inventory {
+  id           String    @id @default(uuid())
+  medicationId String    @map("medication_id")
+  batchNumber  String    @map("batch_number")
+  expiryDate   DateTime  @map("expiry_date")
+  quantity     Int
+  minimumStock Int       @default(10) @map("minimum_stock")
+  location     String?
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  // Relações
+  medication Medication @relation(fields: [medicationId], references: [id], onDelete: Cascade)
+
+  @@index([medicationId])
+  @@index([expiryDate])
+  @@map("inventory")
+}
+
+// ==================== LABORATÓRIO ====================
+
+model LabExam {
+  id             String        @id @default(uuid())
+  patientId      String        @map("patient_id")
+  doctorId       String        @map("doctor_id")
+  examType       String        @map("exam_type")
+  requestDate    DateTime      @default(now()) @map("request_date")
+  collectionDate DateTime?     @map("collection_date")
+  resultDate     DateTime?     @map("result_date")
+  status         LabExamStatus @default(REQUESTED)
+  results        String?       @db.Text
+  observations   String?
+  fileUrl        String?       @map("file_url")
+  createdAt      DateTime      @default(now()) @map("created_at")
+
+  // Relações
+  patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctor  User    @relation(fields: [doctorId], references: [id])
+
+  @@index([patientId])
+  @@index([status])
+  @@map("lab_exams")
+}
+
+enum LabExamStatus {
+  REQUESTED
+  COLLECTED
+  PROCESSING
+  COMPLETED
+  CANCELLED
+}
+
+// ==================== FATURAMENTO ====================
+
+model Billing {
+  id                String         @id @default(uuid())
+  patientId         String         @map("patient_id")
+  appointmentId     String?        @map("appointment_id")
+  invoiceNumber     String         @unique @map("invoice_number")
+  invoiceDate       DateTime       @default(now()) @map("invoice_date")
+  dueDate           DateTime?      @map("due_date")
+  totalAmount       Float          @map("total_amount")
+  paidAmount        Float          @default(0) @map("paid_amount")
+  status            BillingStatus  @default(PENDING)
+  paymentMethod     String?        @map("payment_method")
+  insuranceCoverage Float?         @map("insurance_coverage")
+  notes             String?
+  createdAt         DateTime       @default(now()) @map("created_at")
+  updatedAt         DateTime       @updatedAt @map("updated_at")
+
+  // Relações
+  patient     Patient      @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  appointment Appointment? @relation(fields: [appointmentId], references: [id])
+
+  @@index([patientId])
+  @@index([status])
+  @@map("billing")
+}
+
+enum BillingStatus {
+  PENDING
+  PAID
+  OVERDUE
+  CANCELLED
+}
+
+// ==================== AUDITORIA ====================
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  userId     String   @map("user_id")
+  action     String
+  entityType String?  @map("entity_type")
+  entityId   String?  @map("entity_id")
+  details    String?  @db.Text
+  ipAddress  String?  @map("ip_address")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  // Relações
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// ==================== CONFIGURAÇÕES ====================
+
+model SystemConfig {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  value     String   @db.Text
+  category  String?
+  sensitive Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("system_config")
+}

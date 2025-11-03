@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="280" height="80" viewBox="0 0 280 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Hexágono Ícone -->
+  <g id="hexagon-icon">
+    <path d="M40 15 L55 23.66 L55 40.34 L40 49 L25 40.34 L25 23.66 Z"
+          fill="#0066FF" opacity="0.1"/>
+    <path d="M40 15 L55 23.66 L55 40.34 L40 49 L25 40.34 L25 23.66 Z"
+          stroke="#0066FF" stroke-width="2.5" fill="none"/>
+
+    <!-- Letra H estilizada -->
+    <rect x="33" y="26" width="3" height="16" fill="#0066FF" rx="1.5"/>
+    <rect x="44" y="26" width="3" height="16" fill="#0066FF" rx="1.5"/>
+    <rect x="33" y="32" width="14" height="3" fill="#00D9A3" rx="1.5"/>
+    <circle cx="40" cy="33.5" r="2" fill="#00D9A3"/>
+  </g>
+
+  <!-- Texto HEALTHIX -->
+  <g id="text-logo">
+    <text x="70" y="42" font-family="Space Grotesk, Arial, sans-serif"
+          font-size="28" font-weight="700" fill="#0F172A">
+      HEALTHIX
+    </text>
+    <text x="70" y="56" font-family="Inter, Arial, sans-serif"
+          font-size="10" font-weight="500" fill="#64748B" letter-spacing="2">
+      SISTEMA DE GESTÃO HOSPITALAR
+    </text>
+  </g>
+
+  <!-- Linha decorativa -->
+  <line x1="70" y1="48" x2="240" y2="48" stroke="#E2E8F0" stroke-width="1"/>
+</svg>

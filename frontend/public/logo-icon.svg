@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background -->
+  <rect width="512" height="512" rx="128" fill="#0066FF"/>
+
+  <!-- Hexágono -->
+  <path d="M256 100 L380 178 L380 334 L256 412 L132 334 L132 178 Z"
+        fill="white" opacity="0.15"/>
+  <path d="M256 100 L380 178 L380 334 L256 412 L132 334 L132 178 Z"
+        stroke="white" stroke-width="12" fill="none"/>
+
+  <!-- Letra H estilizada -->
+  <rect x="210" y="200" width="24" height="112" fill="white" rx="12"/>
+  <rect x="278" y="200" width="24" height="112" fill="white" rx="12"/>
+  <rect x="210" y="240" width="92" height="24" fill="#00D9A3" rx="12"/>
+  <circle cx="256" cy="252" r="14" fill="#00D9A3"/>
+</svg>
